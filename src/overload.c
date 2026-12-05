@@ -11451,6 +11451,15 @@ reprocess_with_notes:
     if (dependent_call) {
       /* No need to take time to check for deferring overload resolution
          if we've already decided the call is dependent. */
+    } else if (clang_mode && ms_compat &&
+               is_prototype_instantiation_context() &&
+               innermost_function_scope != NULL &&
+               sym_is_undefined && do_arg_dep_lookup &&
+               !do_dependent_name_processing) {
+      /* clang-cl defers an unqualified call that found no declaration in a
+         template definition, even when parsing that body eagerly.  Preserve
+         the unknown function so a real instantiation performs lookup again. */
+      defer_overload_resolution = TRUE;
     } else if (overloaded_function_symbol != NULL &&
                is_symbol_for_which_overload_resolution_should_be_deferred(
                                                  overloaded_function_symbol)) {

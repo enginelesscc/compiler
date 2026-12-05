@@ -45,6 +45,7 @@ templates.c -- Support for C++ templates.
 #include "exprutil.h"
 #endif /* ifdef lint */
 
+extern "C" int edgls_clang_delayed_templates(void);
 
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
@@ -6292,6 +6293,8 @@ is populated.
 }  /* instantiate_class_template */
 
 
+static a_boolean cache_contains_requires_token(a_reusable_token_cache *cache);
+
 a_boolean prototype_instantiation_should_be_done_for_function(
 					a_symbol_ptr		template_sym)
 /*
@@ -6304,6 +6307,15 @@ template specified by template_sym.
   if (!result) {
     a_template_symbol_supplement_ptr	tssp;
     tssp = template_supplement_for_symbol(template_sym);
+    /* Requirements need a generic representation for substitution, as do
+       requirements in variable templates below.  Do this in clang-cl's
+       non-delayed mode; when parsing is explicitly delayed, scanning the
+       body here would diagnose errors that clang postpones until use. */
+    if (clang_mode && ms_compat && !edgls_clang_delayed_templates() &&
+        cache_for_template(tssp) != NULL &&
+        cache_contains_requires_token(&cache_for_template(tssp)->tokens)) {
+      result = TRUE;
+    }
     /* Variadic function templates require prototype instantiations. */
     if (tssp->is_variadic) result = TRUE;
 #if MICROSOFT_EXTENSIONS_ALLOWED
