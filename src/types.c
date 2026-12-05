@@ -5885,6 +5885,13 @@ follows:
 {
   an_inheritance_kind  inh_kind;
 
+#if defined(_WIN32)
+  if (type_is_lambda_closure(class_type)) {
+    /* Lambda closure types have no base classes.  Their synthesized class
+       symbols may not set base_classes_fixed even after definition. */
+    inh_kind = (an_inheritance_kind)ihk_single;
+  } else
+#endif /* defined(_WIN32) */
   if (class_type->variant.class_struct_union.any_virtual_base_classes) {
     inh_kind = (an_inheritance_kind)ihk_virtual;
   } else if (!class_symbol_supp(symbol_for(class_type))->base_classes_fixed) {
