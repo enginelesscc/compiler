@@ -4929,26 +4929,29 @@ important that the msg_buffer is not already in use.
     write_sarif_locations(&dp->diag_header_pos);
   }  /* if */
 
-  /* Construct the relatedLocations property. */
-  a_diagnostic_ptr mi_dp = dp->more_info.head;
-  if (mi_dp != NULL) {
+  /* Preserve all supplemental diagnostics, including instantiation and
+     macro-expansion context, as SARIF related locations. */
+  {
+    a_diagnostic_ptr lists[] = {dp->more_info.head, dp->sub_msgs.head,
+                                dp->context.head, dp->macro_context.head};
     a_boolean first = TRUE;
-
-    add_string_to_text_buffer(write_diagnostic_buffer,
-                              ",\"relatedLocations\":[");
-    for (; mi_dp != NULL; mi_dp = mi_dp->next) {
-      /* Unlike other messages, the primary diagnostic is not known when the
-         more_info messages are created. */
-      mi_dp->primary_diag = dp;
-      if (first) {
-        first = FALSE;
-      } else {
-        add_char_to_text_buffer(write_diagnostic_buffer, ',');
-      }  /* if */
-      write_sarif_related_location(mi_dp);
+    int i;
+    for (i = 0; i < 4; ++i) {
+      a_diagnostic_ptr info;
+      for (info = lists[i]; info != NULL; info = info->next) {
+        if (first) {
+          add_string_to_text_buffer(write_diagnostic_buffer,
+                                    ",\"relatedLocations\":[");
+          first = FALSE;
+        } else {
+          add_char_to_text_buffer(write_diagnostic_buffer, ',');
+        }  /* if */
+        info->primary_diag = dp;
+        write_sarif_related_location(info);
+      }  /* for */
     }  /* for */
-    add_char_to_text_buffer(write_diagnostic_buffer, ']');
-  }  /* if */
+    if (!first) add_char_to_text_buffer(write_diagnostic_buffer, ']');
+  }
   /* Finish writing the result and flush the buffer. */
   add_char_to_text_buffer(write_diagnostic_buffer, '}');
   add_char_to_text_buffer(write_diagnostic_buffer, '\0');
