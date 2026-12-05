@@ -2366,7 +2366,7 @@ member declaration (allowed in some Microsoft modes only).
       /* A calling convention was specified on the out-of-class definition.
          Note this must be checked after the function is adjusted, this ensures
          calling_conventions_are_compatible has its preconditions satisfied. */
-      if (rtsp->calling_convention == cc_thiscall &&
+      if (!clang_mode && rtsp->calling_convention == cc_thiscall &&
           !routine_type_is_nonstatic_member_function(*old_type)) {
         /* The "__thiscall" calling convention can only be applied to nonstatic
            member functions. */

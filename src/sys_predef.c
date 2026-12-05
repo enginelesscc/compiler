@@ -732,12 +732,12 @@ restrictions).
     } else {
       has_secondary = FALSE;
     }  /* if */
-    if (*p == 'g' || *p == 'L' || *p == 'm' || *p == 's') {
+    if (*p == 'g' || *p == 'L' || *p == 'M' || *p == 'm' || *p == 's') {
       if (*p == 'g') {
         result = result && (gnu_mode && !clang_mode);
         version = gnu_version;
-      } else if (*p == 'L') {
-        result = result && (gnu_mode && clang_mode);
+      } else if (*p == 'L' || *p == 'M') {
+        result = result && clang_mode && (*p != 'M' || ms_extensions);
         version = clang_version;
       } else if (*p == 'm') {
         result = result && ms_extensions;
@@ -1962,6 +1962,12 @@ global array named_register_storage_classes (see targ_def.h).
 
 #endif /* NAMED_REGISTERS_ALLOWED */
 
+#if defined(EDGLS_FRONT_END)
+extern "C" int edgls_windows_target(void);
+#else /* standalone front end */
+#define edgls_windows_target() 0
+#endif /* defined(EDGLS_FRONT_END) */
+
 a_type_ptr get_default_va_list_type(void)
 /*
 Return the default type to use for va_list or __builtin_va_list.  In GNU modes,
@@ -1976,6 +1982,9 @@ instead of being mapped on an actual header file.
   if (type_underlying_va_list != NULL) {
     /* Use type_underlying_va_list if it has been configured. */
     tp = type_underlying_va_list;
+  } else if (edgls_windows_target()) {
+    /* The Windows ABI uses char* for variadic argument lists. */
+    tp = make_pointer_type(integer_type(ik_char));
   } else {
     if (target_is_arm_based() && !ms_compat) {
       /* The ARM __builtin_va_list type is struct __va_list. */
@@ -2021,6 +2030,11 @@ Enter a predefined type __builtin_va_list.
   builtin_va_list_type = enter_predefined_typedef("__builtin_va_list",
                                                   get_default_va_list_type());
   builtin_va_list_type->is_builtin_va_list = TRUE;
+  if (clang_mode && target_is_64_bits() &&
+      (target_is_x86_based() || target_is_arm_based())) {
+    (void)enter_predefined_typedef("__builtin_ms_va_list",
+                               make_pointer_type(integer_type(ik_char)));
+  }  /* if */
 }  /* enter_builtin_va_list_type */
 
 #endif /* GNU_EXTENSIONS_ALLOWED && GCC_BUILTIN_VARARGS */

@@ -12475,15 +12475,15 @@ command line -D options.
                                /*cannot_be_redefined=*/TRUE,
                                /*ref_suppresses_pch_file=*/FALSE);
     }  /* if */
-    /* Enter a predefined macro that can be used to determine that the
-       EDG front end is being used. */
-    (void)enter_predef_macro("1", "__EDG__",
-                             /*cannot_be_redefined=*/TRUE,
-                             /*ref_suppresses_pch_file=*/FALSE);
-    /* Enter a predefined macro that can be used to determine the version of
-       the EDG front end being used. */
-    enter_predef_num_macro_noredef(VERSION_NUMBER_FOR_MACRO,
-                                   "__EDG_VERSION__");
+    /* MSVC-targeted libraries use the frontend identity to select their
+       compiler-specific implementation and native header search strategy. */
+    if (!microsoft_mode || clang_mode) {
+      (void)enter_predef_macro("1", "__EDG__",
+                               /*cannot_be_redefined=*/TRUE,
+                               /*ref_suppresses_pch_file=*/FALSE);
+      enter_predef_num_macro_noredef(VERSION_NUMBER_FOR_MACRO,
+                                     "__EDG_VERSION__");
+    }  /* if */
     /* Enter a predefined macro for the type of size_t on this target. */
     (void)enter_predef_macro(int_kind_name(targ_size_t_int_kind),
                              "__EDG_SIZE_TYPE__",
@@ -12541,7 +12541,8 @@ command line -D options.
                                             (char *)NULL, "__pragma",
                                             /*cannot_be_redefined=*/TRUE,
                                             /*ref_suppresses_pch_file=*/FALSE);
-    if (target_is_x86_compatible() && target_is_64_bits()) {
+    if ((!clang_mode || ms_compat) &&
+        target_is_x86_compatible() && target_is_64_bits()) {
       /* These are Microsoft predefined macros defined to 100 for certain
          64-bit targets.
 

@@ -173,6 +173,58 @@ STATIC_THREAD size_t
                 regmap_size;
 
 
+static a_named_register arm_register(a_const_char *name)
+/*
+Map the register names and aliases used by GNU-style ARM assembly.  Keep the
+two target register files separate from the x86 table and preserve register
+identity for duplicate clobbers and conflicting variable declarations.
+*/
+{
+  if (*name == '%' || *name == '#') ++name;
+  if (!*name) return anr_invalid;
+  a_boolean a64 = targ_supports_arm64;
+  if (strcmp(name, "sp") == 0) return a64 ? anr_arm64_x31 : anr_arm32_r13;
+  if (strcmp(name, "lr") == 0) return a64 ? anr_arm64_x30 : anr_arm32_r14;
+  if (strcmp(name, "fp") == 0) return a64 ? anr_arm64_x29 : anr_arm32_r11;
+  if (a64) {
+    if (strcmp(name, "wsp") == 0) return anr_arm64_x31;
+    if (strcmp(name, "za") == 0) return anr_arm64_za;
+  } else {
+    if (strcmp(name, "ip") == 0) return anr_arm32_r12;
+    if (strcmp(name, "sl") == 0) return anr_arm32_r10;
+    if (strcmp(name, "pc") == 0) return anr_arm32_r15;
+  }
+  /* A register number has one or two decimal digits, without leading zeros. */
+  char bank = *name++;
+  if (*name < '0' || *name > '9') return anr_invalid;
+  unsigned n = (unsigned)(*name++ - '0');
+  if (*name != '\0') {
+    if (n == 0 || *name < '0' || *name > '9' || name[1] != '\0') {
+      return anr_invalid;
+    }
+    n = 10 * n + (unsigned)(*name - '0');
+  }
+  if (n >= 32) return anr_invalid;
+  if (a64) {
+    if (bank == 'x' || bank == 'w' || (bank == 'r' && n < 31)) {
+      return (a_named_register)(anr_arm64_x0 + n);
+    }
+    if (bank == 'v' || bank == 's' || bank == 'd' || bank == 'z') {
+      return (a_named_register)(anr_arm64_v0 + n);
+    }
+    if (bank == 'p' && n < 16) return (a_named_register)(anr_arm64_p0 + n);
+  } else {
+    if (bank == 'r' && n < 16) return (a_named_register)(anr_arm32_r0 + n);
+    if (bank == 'a' && n >= 1 && n <= 4) return (a_named_register)(anr_arm32_r0 + n - 1);
+    if (bank == 'v' && n >= 1 && n <= 6) return (a_named_register)(anr_arm32_r4 + n - 1);
+    if (bank == 's') return (a_named_register)(anr_arm32_s0 + n);
+    if (bank == 'd') return (a_named_register)(anr_arm32_d0 + n);
+    if (bank == 'q' && n < 16) return (a_named_register)(anr_arm32_q0 + n);
+  }
+  return anr_invalid;
+}  /* arm_register */
+
+
 a_named_register name_to_register(a_const_char  *name)
 /*
 Given the user-specified name of a register as a string, return
@@ -184,6 +236,10 @@ In the latter case, issues an error.
   int               comp;
   a_named_register  result = (a_named_register)anr_invalid;
   a_const_char      *name_to_search = name;
+
+  if (target_is_arm_based()) {
+    return arm_register(name);
+  }
 
 #if GNU_X86_ASM_EXTENSIONS_ALLOWED
   if (name[0] == '%') {
@@ -849,7 +905,8 @@ even if they are invalid.
     /* Ignore entries for unrecognized registers. */
     if (r == (a_named_register)anr_unrecognized) continue;
 #endif /* ACCEPT_UNRECOGNIZED_GNU_ASM_OPERANDS */
-    if (regs_clobbered[(int)r]) {
+    /* Clang permits the x86 stack and frame pointers in a clobber list. */
+    if (!clang_mode && regs_clobbered[(int)r]) {
       pos_st_error(ec_fixed_register_clobbered,
                    &asm_entry->source_corresp.decl_position,
                    named_register_names[(int)r]);
@@ -984,7 +1041,7 @@ clobber_check:
         pos_st_error(ec_fixed_register_used,
                      &asm_entry->source_corresp.decl_position,
                      named_register_names[(int)r]);
-      } else if (regs_clobbered[(int)r][constraint]) {
+      } else if (!clang_mode && regs_clobbered[(int)r][constraint]) {
         pos_st_error(ec_fixed_register_clobbered,
                      &asm_entry->source_corresp.decl_position,
                      named_register_names[(int)r]);
@@ -1343,18 +1400,19 @@ extended asm statements.
   /* Set up the complete regmap table, including both the official and
      extra register names.  regmap does not include entries for
      anr_invalid or anr_last. */
-  regmap_size = (int)anr_last - 1;
+  const int generic_end = (int)anr_arm64_x0;
+  regmap_size = generic_end - 1;
   regmap_size += (sizeof(extra_reg_names) /
                   sizeof(struct name_to_reg)) - 1;  /*lint !e845*/
   regmap = (struct name_to_reg *)alloc_general(
                          (sizeof_t)(regmap_size * sizeof(struct name_to_reg)));
   /* Start with i = 1 since anr_invalid is not copied. */
-  for (i = 1; i < (int)anr_last; i++) { /*lint !e681*/
+  for (i = 1; i < generic_end; i++) { /*lint !e681*/
     regmap[i-1].name = named_register_names[i];
     regmap[i-1].reg = (a_named_register)i;
   }  /* for */
   /* Copy the extra register information. */
-  (void)memcpy((char*)&regmap[(int)anr_last-1], (char*)extra_reg_names,
+  (void)memcpy((char*)&regmap[generic_end-1], (char*)extra_reg_names,
                size_t_arg(sizeof(extra_reg_names) -
                                                   sizeof(struct name_to_reg)));
   /* name_to_register requires that regmap be sorted. */

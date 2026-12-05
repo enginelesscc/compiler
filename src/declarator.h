@@ -287,6 +287,9 @@ abstract or real declarator.
 Structure used to represent the information about a calling convention
 specifier.
 */
+#if MICROSOFT_EXTENSIONS_ALLOWED
+extern void scan_microsoft_calling_convention(a_calling_convention *call_conv);
+#endif
 typedef struct a_call_conv_descr *a_call_conv_descr_ptr;
 typedef struct a_call_conv_descr {
   a_calling_convention

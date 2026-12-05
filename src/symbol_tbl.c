@@ -13314,6 +13314,31 @@ functions befriending_list_test and class_scope_test.
         have_member_privilege = TRUE;
         break;
       }  /* if */
+      if (clang_mode && scope_routine != NULL && befriending_classes != NULL) {
+        a_class_list_entry_ptr lexical_class = NULL;
+        if (scope_routine->defined_in_friend_decl) {
+          lexical_class = befriending_classes;
+        } else if (scope_routine->is_template_function &&
+                   !scope_routine->is_specialized) {
+          a_symbol_ptr sym = symbol_for(scope_routine);
+          if (sym != NULL && sym->variant.routine.instance_ptr != NULL) {
+            a_template_symbol_supplement_ptr tssp = template_supplement_for_symbol(
+                                  sym->variant.routine.instance_ptr->template_sym);
+            if (tssp->variant.function.routine->defined_in_friend_decl) {
+              lexical_class = tssp->befriending_classes;
+            }
+          }
+        }
+        /* An inline friend definition is lexically inside its defining class
+           for Clang access checks.  Templates record the defining class on
+           the template, including when checking an instantiated body. */
+        if (lexical_class != NULL &&
+            befriending_list_test(class_type_supp(lexical_class->class_type)->
+                                             befriending_classes, class_type)) {
+          have_member_privilege = TRUE;
+          break;
+        }
+      }
       if (scope_routine != NULL && scope_routine->is_inheriting_ctor) {
         /* See if the inherited constructor has a befriending class that passes
            the test. */

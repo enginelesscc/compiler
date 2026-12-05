@@ -403,6 +403,9 @@ Initialize the option information table.
   add_option_description(optk_include_directory, "include_directory", 'I',
                          /*value=*/TRUE, /*arg_required=*/TRUE,
                          pchek_command_line);
+  add_option_description(optk_end_quote_includes, "end_quote_includes", '\0',
+                         /*value=*/TRUE, /*arg_required=*/FALSE,
+                         pchek_command_line);
   add_option_description(optk_embed_dir, "embed_directory", '\0',
                          /*value=*/TRUE, /*arg_required=*/TRUE,
                          pchek_command_line);
@@ -2644,7 +2647,9 @@ option values if they were not already set by a command line option.
   }  /* if */
   /* '//' is accepted as a comment delimiter in both C and C++. */
   end_of_line_comments_allowed = TRUE;
-  IEEE_handling_on_float_operation_exceptions = FALSE;
+  if (!clang_mode || !C_mode()) {
+    IEEE_handling_on_float_operation_exceptions = FALSE;
+  }  /* if */
   /* Floating-point template parameters are supported by MSVC++ through
      version 7.0.  These are also supported in later versions in some cases
      (see below for specifics).  The flag has already been set when --c++20
@@ -5570,7 +5575,7 @@ This function is also called in clang mode.
 #endif /* GNU_EXTENSIONS_ALLOWED */
   }  /* if */
   c99_bool_is_keyword = TRUE;
-  if (gnu_version_is(>=40700)) {
+  if (gnu_version_is(>=40700) || clang_version_is(>=30300)) {
     alignof_enabled = TRUE;
     alignas_enabled = TRUE;
   }  /* if */
@@ -10850,6 +10855,11 @@ Process the arguments on the command line that invoked the compiler.
         /* Suppress used-before-set warnings. */
         check_assertion(opt_value == TRUE);
         suppress_used_before_set_warnings = TRUE;
+        break;
+      case optk_end_quote_includes:
+        /* Mark directories used only by quoted includes, while retaining the
+           including file's directory as the first place to search. */
+        include_path_boundary = end_incl_search_path;
         break;
       case optk_include_directory:
       case optk_system_include_dir:

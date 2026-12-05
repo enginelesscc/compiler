@@ -5179,7 +5179,7 @@ that isn't accessed unless the associated flag has been set).
 
 #if MICROSOFT_EXTENSIONS_ALLOWED
 
-static void scan_microsoft_calling_convention(a_calling_convention *call_conv)
+void scan_microsoft_calling_convention(a_calling_convention *call_conv)
 /*
 Scan a list of Microsoft calling conventions (__cdecl, __fastcall, __stdcall,
 __thiscall, __clrcall).  Only one calling convention may be specified, but the
@@ -5254,6 +5254,11 @@ diagnostic at the given position.
   a_routine_type_supplement_ptr  rtsp;
 
   calling_convention = p_calling_convention->call_conv;
+  /* Clang treats __thiscall as a distinct calling convention only on i386. */
+  if (clang_mode && calling_convention == cc_thiscall &&
+      !target_is_32_bit_x86_based()) {
+    calling_convention = cc_default;
+  }
   if (*type == NULL) {
     /* Null type -- the calling convention will be discarded. */
     discard = TRUE;
@@ -8573,6 +8578,21 @@ past_postfix_declarator_operators:
 #endif /* UPC_EXTENSIONS_ALLOWED */
 #if MICROSOFT_EXTENSIONS_ALLOWED
   if (ms_extensions) {
+    if (specifiers_type != NULL && state->prefix_call_conv != cc_default) {
+      a_call_conv_descr prefix;
+      a_type_ptr *type = &complete_type, function_type;
+      prefix.call_conv = state->prefix_call_conv;
+      prefix.position = state->prefix_call_conv_pos;
+      /* Bind a declaration-specifier convention to the function, including
+         a function behind a pointer.  A typedef's underlying type may be
+         shared, so make it modifiable before updating it. */
+      if (complete_type != NULL && is_pointer_to_function_type(complete_type)) {
+        ensure_underlying_function_type_is_modifiable(&complete_type,
+                                                      &function_type);
+        type = &function_type;
+      }
+      update_calling_convention(type, &prefix, state, &prefix.position);
+    }
     if (unbound_call_conv.call_conv != (a_calling_convention)cc_default) {
       /* If there is an unbound calling convention, attempt to apply it to
          the complete type (if one exists).  If none exists, return the unbound

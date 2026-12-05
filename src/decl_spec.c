@@ -11145,6 +11145,24 @@ corresponding change in prescan_decl_specifiers (in disambig.c).
        so we start with that assumption.  The flag will be set to TRUE in the
        exceptional cases. */
     specifier_allows_vacuous_decl = FALSE;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+    if (clang_mode && ms_extensions &&
+        is_microsoft_calling_convention(curr_token)) {
+      a_token_kind following = next_token();
+      a_boolean before_type = basic_type == bt_none &&
+          (is_type_keyword(following) || is_class_type_keyword(following) ||
+           is_enum_type_keyword(following) || following == tok_identifier ||
+           following == tok_const || following == tok_volatile ||
+           following == tok_typename || following == tok_decltype);
+      /* A calling convention preceding a type or an attribute is part of
+         the declaration specifiers, shared by each following declarator. */
+      if (before_type || following == tok_attribute || following == tok_declspec) {
+        state->prefix_call_conv_pos = pos_curr_token;
+        scan_microsoft_calling_convention(&state->prefix_call_conv);
+        goto no_get_token;
+      }
+    }
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
     switch (curr_token) {
       case tok_auto:
         if (state->auto_type_specifier_seen ||

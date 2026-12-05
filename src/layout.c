@@ -4883,7 +4883,13 @@ size (such classes actually have size zero).
       }  /* if */
     }  /* for */
 #else /* !IA64_ABI */
-    /* In the Cfront-like ABI, any field makes the class non-empty. */
+    /* Clang treats potentially overlapping empty fields as empty when
+       using the GNU C++ ABI.  Their offsets are handled separately below. */
+    if (clang_mode && !ms_compat && targ_optimize_empty_base_class_layout) {
+      while (field != NULL && is_empty_field_for_layout_purposes(field)) {
+        field = field->next;
+      }  /* while */
+    }  /* if */
     if (field != NULL) {
       result = FALSE;
     }  /* if */

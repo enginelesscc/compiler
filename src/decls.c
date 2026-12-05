@@ -6901,8 +6901,8 @@ function (like "main()") adjust its default calling convention.
 */
 {
   adjust_calling_convention_if_entry_point(locator, func_info, type);
-  if (skip_typerefs(type)->variant.routine.extra_info->calling_convention ==
-                                           (a_calling_convention)cc_thiscall) {
+  if (!clang_mode && skip_typerefs(type)->variant.routine.extra_info->
+                                             calling_convention == cc_thiscall) {
     /* Nonmember functions cannot have the __thiscall calling convention. */
     pos_error(ec_thiscall_requires_nonstatic_member,
               &locator->source_position);

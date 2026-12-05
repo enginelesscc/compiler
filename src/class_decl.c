@@ -16383,7 +16383,7 @@ implicitly declared member functions.
         pos_error(ec_interface_cannot_have_static_members,
                   &decl_state->start_pos);
       }  /* if */
-      if (rtsp->calling_convention == (a_calling_convention)cc_thiscall) {
+      if (!clang_mode && rtsp->calling_convention == cc_thiscall) {
         /* Static member functions cannot have the __thiscall calling
            convention. */
         pos_error(ec_thiscall_requires_nonstatic_member,

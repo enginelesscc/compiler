@@ -1139,7 +1139,10 @@ Install the keywords in the symbol table.
     enter_underscore_keywords((a_token_kind)tok_vectorcall, "__vectorcall");
     enter_underscore_keywords((a_token_kind)tok_microsoft_inline, "__inline");
     enter_underscore_keywords((a_token_kind)tok_forceinline, "__forceinline");
-    enter_underscore_keywords((a_token_kind)tok_assume, "__assume");
+    /* Clang provides __assume as a builtin, allowing qualified names. */
+    if (!clang_mode) {
+      enter_underscore_keywords((a_token_kind)tok_assume, "__assume");
+    }  /* if */
     enter_keyword((a_token_kind)tok_unaligned, "__unaligned");
     enter_underscore_keywords((a_token_kind)tok_ext_alignof, "__alignof");
     enter_keyword((a_token_kind)tok_ext_alignof, "__builtin_alignof");

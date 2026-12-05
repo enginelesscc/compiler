@@ -756,6 +756,11 @@ typedef struct a_decl_parse_callback {
 A structure to carry state information through the declaration parsing process.
 */
 typedef struct a_decl_parse_state {
+#if MICROSOFT_EXTENSIONS_ALLOWED
+  a_calling_convention prefix_call_conv;
+  a_source_position    prefix_call_conv_pos;
+                        /* Clang calling convention preceding a type specifier. */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
   a_symbol_ptr
 		sym;
 			/* A symbol representing the entity being declared. */

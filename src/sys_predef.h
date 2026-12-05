@@ -209,7 +209,7 @@ typedef struct a_builtin_user_descr {
                            seven potential parts (in the following order):
 
                              - prefix ('S') [optional]
-                             - emulation ('L', 'g', or 'm') or
+                             - emulation ('L', 'M', 'g', or 'm') or
                                "standard" ('s')
                              - mode ('c', '+', or 'x')
                              - arch ('A', 'R', or 'X') [optional]
@@ -227,7 +227,8 @@ typedef struct a_builtin_user_descr {
                            secondary declarations are not entered into the
                            symbol table in C++ mode.
 
-                           The 'L' emulation mode indicates that the function
+                           The 'M' emulation mode selects Clang with Microsoft
+                           extensions enabled.  The 'L' mode indicates that the function
                            applies to clang mode; 'g' indicates GNU mode, and
                            'm' is for Microsoft emulation mode.
 
@@ -395,6 +396,17 @@ enum a_builtin_user_function_kind {
   bufk_eh_ptr_adjust_ref,         /* __builtin_eh_ptr_adjust_ref */
   bufk_current_exception,         /* __builtin_current_exception */
   bufk_uncaught_exceptions,       /* __builtin_uncaught_exceptions */
+  bufk_rotl,
+  bufk_lrotl,
+  bufk_rotl8,
+  bufk_rotl16,
+  bufk_rotl64,
+  bufk_rotr,
+  bufk_lrotr,
+  bufk_rotr8,
+  bufk_rotr16,
+  bufk_rotr64,
+  bufk__fastfail,
   bufk_last                       /* final entry */
 };
 
@@ -422,6 +434,20 @@ to be kept sorted).
 EXTERN a_builtin_user_descr builtin_user_table[]
 #if VAR_INITIALIZERS
 = {
+  /* Clang intrinsics enabled by -fms-extensions. */
+  { "__assume", "Mx", "void (__edg_bool_type__) __edg_throw__()", bfk_assume },
+  { "_rotl", "Mx", "unsigned int (unsigned int, int)", bufk_rotl },
+  { "_lrotl", "Mx", "unsigned long (unsigned long, int)", bufk_lrotl },
+  { "_rotl8", "Mx", "unsigned char (unsigned char, unsigned char)", bufk_rotl8 },
+  { "_rotl16", "Mx", "unsigned short (unsigned short, unsigned char)", bufk_rotl16 },
+  { "_rotl64", "Mx", "unsigned long long (unsigned long long, int)", bufk_rotl64 },
+  { "_rotr", "Mx", "unsigned int (unsigned int, int)", bufk_rotr },
+  { "_lrotr", "Mx", "unsigned long (unsigned long, int)", bufk_lrotr },
+  { "_rotr8", "Mx", "unsigned char (unsigned char, unsigned char)", bufk_rotr8 },
+  { "_rotr16", "Mx", "unsigned short (unsigned short, unsigned char)", bufk_rotr16 },
+  { "_rotr64", "Mx", "unsigned long long (unsigned long long, int)", bufk_rotr64 },
+  { "__fastfail", "Mx", "void (unsigned int) __attribute((noreturn))", bufk__fastfail },
+
   /* libstdc++ implements std::source_location using an intrinsic function
      "__builtin_source_location". */
   { "__builtin_source_location", "L+(150000-)g+(100000-)s+(202002-)",
