@@ -700,6 +700,9 @@ Otherwise, issue a diagnostic, set *condition to FALSE, and return FALSE.
 }  /* check_if_defined_macro */
 
 
+EDG_THREAD a_skipped_range_callback *skipped_range_callback = NULL;
+
+
 static void skip_to_endif(a_boolean stop_skip_on_else_or_elif)
 /*
 Skip to the #endif corresponding to the current directive.  If
@@ -711,6 +714,8 @@ the newline of the preprocessing directive that is causing this skip.
   a_boolean           condition;
   a_boolean           save_currently_in_pp_if_skip = currently_in_pp_if_skip;
   a_source_position   start_of_dir_position;
+  a_source_position   start_of_skip_position = pos_curr_token;
+  a_boolean           skip_end_found = FALSE;
   a_pp_directive_kind directive;
 
   db_enter(3, "skip_to_endif");
@@ -742,6 +747,7 @@ the newline of the preprocessing directive that is causing this skip.
        token, and thus the first token on its line.  This is a preprocessing
        directive. */
     start_of_dir_position = pos_curr_token;
+    skip_end_found = TRUE;
     in_preprocessing_directive = TRUE;
     /* Identify the directive and process it. */
     switch ((int)(directive = identify_dir_keyword())) {
@@ -807,6 +813,10 @@ the newline of the preprocessing directive that is causing this skip.
     /* Keep looping, looking for directives. */
   }  /* for */
 end_skip:;
+  if (skipped_range_callback != NULL && !save_currently_in_pp_if_skip &&
+      skip_end_found) {
+    skipped_range_callback(&start_of_skip_position, &start_of_dir_position);
+  }  /* if */
   currently_in_pp_if_skip = save_currently_in_pp_if_skip;
   db_exit();
 }  /* skip_to_endif */

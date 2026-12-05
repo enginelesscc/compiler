@@ -292,6 +292,15 @@ EXTERN_THREAD a_gcc_pragma_options_entry_ptr
 			   values). */
 #endif /* GNU_EXTENSIONS_ALLOWED */
 
+/*
+If non-NULL, called for each region of source text skipped by a false
+conditional directive.  start is the position of the end of the directive
+causing the skip and end is the position of the "#" of the directive ending it.
+*/
+typedef void a_skipped_range_callback(a_source_position *start,
+                                      a_source_position *end);
+extern EDG_THREAD a_skipped_range_callback *skipped_range_callback;
+
 extern a_const_char *copy_header_name(a_boolean process_escapes);
 
 /* Scan a preprocessing directive. */
