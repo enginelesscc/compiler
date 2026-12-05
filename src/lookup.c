@@ -23,6 +23,8 @@ lookup.c - Name lookup routines.
 #pragma hdrstop
 #endif /* ifdef PCH_PRAGMA_GUARD */
 
+extern "C" int edgls_clang_delayed_templates(void);
+
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
 
@@ -4085,7 +4087,9 @@ routine.
     lookup_state->decl_seq = get_effective_decl_seq();
   } else if (ssep->force_decl_seq_check ||
              (clang_mode && ms_compat &&
-              is_nonspecialized_instantiation_context())) {
+              is_nonspecialized_instantiation_context() &&
+              (!edgls_clang_delayed_templates() ||
+               !is_at_instantiation_wrapup()))) {
     /* f_get_effective_decl_seq is used to force the declaration sequence
        to be fetched even when not doing dependent name processing.  Clang
        uses the definition context for ordinary dependent lookup even when

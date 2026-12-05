@@ -374,6 +374,11 @@ STATIC_THREAD a_boolean
 			/* TRUE during end-of-compilation unit instantiation
 			    processing. */
 
+a_boolean is_at_instantiation_wrapup(void)
+{
+  return in_instantiation_wrapup;
+}
+
 STATIC_THREAD a_routine_list_entry_ptr
 		inline_function_list;
 			/* When instantiating extern inline entities,

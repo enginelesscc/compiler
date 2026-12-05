@@ -1658,6 +1658,8 @@ extern void increment_pending_instantiations(a_symbol_ptr  template_sym);
 
 extern void decrement_pending_instantiations(a_symbol_ptr  template_sym);
 
+extern a_boolean is_at_instantiation_wrapup(void);
+
 /* Conditionally close the "edg" namespace. */
 END_EDG_NAMESPACE
 #endif /* TEMPLATES_H */
