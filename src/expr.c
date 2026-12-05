@@ -11491,6 +11491,28 @@ make_proxy_type_if_needed:
     a_symbol_ptr projection_member_sym = locator.specific_symbol;
     a_symbol_ptr member_sym = fundamental_symbol_of(projection_member_sym);
     member_position = locator.source_position;
+    if (clang_mode && ms_compat && member_name_followed_by_left_paren &&
+        locator.is_qualified_name && is_injected_class_symbol(member_sym)) {
+      /* clang-cl accepts explicit calls such as p->C::C(args).  Resolve the
+         injected class name to the constructor set, as Microsoft mode does. */
+      a_type_ptr                     tp = type_symbol_type(member_sym);
+      a_type_ptr                     qualifier = qualifier_class_type(locator);
+      a_class_symbol_supplement_ptr  cssp = symbol_supplement_for_class(tp);
+      a_symbol_ptr                   ctor = cssp->constructor != NULL
+                                           ? cssp->constructor
+                                           : cssp->trivial_default_constructor;
+      if (qualifier != NULL &&
+          identical_types(skip_typerefs(qualifier), skip_typerefs(tp))) {
+        if (ctor == NULL && !is_incomplete_type(tp) &&
+            !cssp->has_nontrivial_default_constructor) {
+          ctor = generate_trivial_ctors(symbol_for(skip_typerefs(tp)));
+        }  /* if */
+        if (ctor != NULL) {
+          projection_member_sym = member_sym = ctor;
+          locator.specific_symbol = ctor;
+        }  /* if */
+      }  /* if */
+    }  /* if */
     if (scope_is(&scope_stack_top(), sck_func_prototype) &&
         is_function_or_template_symbol(member_sym) &&
         class_struct_union_type != NULL &&
