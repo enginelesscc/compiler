@@ -10688,7 +10688,10 @@ is put in the pragma, otherwise "name" is used.
 {
   end_output_line_if_begun();
   disable_line_wrapping();
-  write_str("#pragma section(\".CRT$XCU\",read,write)");
+  /* Match the read-only CRT initializer tables used by current MSVC.
+     A writable section is placed in a different output section and falls
+     outside the CRT's __xc_a/__xc_z constructor range. */
+  write_str("#pragma section(\".CRT$XCU\",read)");
   end_output_line();
   enable_line_wrapping();
   write_str("__declspec(allocate(\".CRT$XCU\"))");
