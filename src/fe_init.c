@@ -1500,7 +1500,7 @@ Install the keywords in the symbol table.
        disabled.  Thus, the typeid keyword is unconditionally entered in
        Microsoft mode. */
     enter_keyword((a_token_kind)tok_dynamic_cast, "dynamic_cast");
-    if (rtti_enabled || microsoft_mode) {
+    if (rtti_enabled || microsoft_mode || (clang_mode && ms_compat)) {
       enter_keyword((a_token_kind)tok_typeid, "typeid");
     } else {
       enter_unimplemented_keyword("typeid", ec_unimplemented_keyword);
