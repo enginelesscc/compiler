@@ -4909,12 +4909,12 @@ important that the msg_buffer is not already in use.
       /* Unlike other messages, the primary diagnostic is not known when the
          more_info messages are created. */
       mi_dp->primary_diag = dp;
-      write_sarif_related_location(mi_dp);
       if (first) {
         first = FALSE;
       } else {
         add_char_to_text_buffer(write_diagnostic_buffer, ',');
       }  /* if */
+      write_sarif_related_location(mi_dp);
     }  /* for */
     add_char_to_text_buffer(write_diagnostic_buffer, ']');
   }  /* if */
