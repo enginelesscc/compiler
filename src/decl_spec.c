@@ -10741,6 +10741,14 @@ Otherwise, mark the associated variable as having been declared with
          storage duration. */
       pos_error(ec_constinit_variable_storage, &dps->constexpr_pos);
       vp->declared_constinit = FALSE;
+#if defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED
+    } else if ((microsoft_mode || (clang_mode && ms_compat)) &&
+               scope_stack_top().in_prototype_instantiation &&
+               could_be_dependent_class_type(vp->type)) {
+      /* A dependent class initializer cannot be classified until this
+         template is instantiated.  Preserve constinit for that check. */
+      vp->declared_constinit = TRUE;
+#endif /* defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED */
     } else if (!vp->is_nonreal) {
       /* Unless the variable is nonreal, a constinit variable cannot have
          a dynamic initializer. */
