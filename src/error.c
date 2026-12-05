@@ -4996,7 +4996,10 @@ the program to be terminated, as does reaching the error limit.
      that remarks and warnings are never counted. */
   if (total_all_errors >= error_limit) {
 #if !USING_DRIVER
-    fprintf(f_error, "%s\n", error_text(ec_error_limit_reached));
+    /* Text here would corrupt the SARIF result array. */
+    if (output_mode != om_sarif) {
+      fprintf(f_error, "%s\n", error_text(ec_error_limit_reached));
+    }  /* if */
 #endif /* !USING_DRIVER */
 #if !STANDALONE_UTILITY_PROGRAM
     if (f_raw_listing != NULL) {
