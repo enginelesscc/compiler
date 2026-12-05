@@ -2039,6 +2039,12 @@ this_class information.  Update rout_type with information from prev_type.
   rtsp->this_class = prev_rtsp->this_class;
   rtsp->has_this_param = prev_rtsp->has_this_param;
   rtsp->qualifiers = prev_rtsp->qualifiers;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+  /* clang-cl inherits an omitted convention from the member declaration. */
+  if (clang_mode && ms_compat && rtsp->calling_convention == cc_default) {
+    rtsp->calling_convention = prev_rtsp->calling_convention;
+  }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
   rtsp->routine_name_linkage = prev_rtsp->routine_name_linkage;
 }  /* adjust_member_routine_type */
 

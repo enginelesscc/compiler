@@ -16891,7 +16891,8 @@ not_direct_binding_case:
       }  /* if */
     }  /* if */
 #if MICROSOFT_EXTENSIONS_ALLOWED
-    if (microsoft_mode && (conv_context & CCO_BUILTIN_OP) != 0 &&
+    if ((microsoft_mode || (clang_mode && ms_compat)) &&
+        (conv_context & CCO_BUILTIN_OP) != 0 &&
         type_is_lambda_closure(conv_funcs_class) &&
         is_pointer_to_function_type(return_type)) {
       /* Microsoft compilers create a set of lambda conversion functions for
