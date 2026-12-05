@@ -5533,7 +5533,7 @@ variable.
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
 
 
-static a_boolean dynamic_init_is_dependent(a_dynamic_init_ptr  dip)
+a_boolean dynamic_init_is_dependent(a_dynamic_init_ptr  dip)
 /*
 Return TRUE if dip is an expression initialization, or has a constructor
 argument, that is instantiation-dependent.
@@ -6220,9 +6220,13 @@ returned set to TRUE.
                   dtor, init_dip, !dps->init_state.not_potentially_evaluated);
       }  /* if */
     } else if (constexpr_enabled &&
-               !(is_prototype_instantiation_or_expansion_context() ||
-                 in_ms_nonreal_class_instantiation()) &&
-               !init_err) {
+               !in_ms_nonreal_class_instantiation() && !init_err &&
+               (!is_prototype_instantiation_or_expansion_context() ||
+                (clang_mode && ms_compat && vp->declared_constinit &&
+                 (dyn_init_is(init_dip, dik_constructor) ||
+                  dyn_init_is(init_dip, dik_expression)) &&
+                 !is_template_dependent_type(vp->type) &&
+                 !dynamic_init_is_dependent(init_dip)))) {
       /* See if the initializer can be evaluated as a constant expression. */
       a_diag_list     diag_list;
       a_constant_ptr  folded_con = local_constant();

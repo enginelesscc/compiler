@@ -10759,8 +10759,16 @@ Otherwise, mark the associated variable as having been declared with
           !dyn_init_is(initializer->dynamic, dik_constant) &&
           !dyn_init_is(initializer->dynamic, dik_zero) &&
           !dyn_init_is(initializer->dynamic, dik_none)) {
-        pos_error(ec_constinit_variable_has_dynamic_init, &dps->constexpr_pos);
-        vp->declared_constinit = FALSE;
+        if (clang_mode && ms_compat &&
+            is_uninstantiated_dependent_expr_context() &&
+            dynamic_init_is_dependent(initializer->dynamic)) {
+          /* Check the initializer after substitution. */
+          vp->declared_constinit = TRUE;
+        } else {
+          pos_error(ec_constinit_variable_has_dynamic_init,
+                    &dps->constexpr_pos);
+          vp->declared_constinit = FALSE;
+        }  /* if */
       } else {
         vp->declared_constinit = TRUE;
       }  /* if  */
