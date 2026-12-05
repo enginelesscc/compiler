@@ -3650,6 +3650,14 @@ extern a_boolean is_absolute_file_name(a_const_char *file_name);
 /* Get path subsets. */
 extern a_const_char *get_base_name(a_const_char *file_name);
 
+/*
+If non-NULL, called before a source file is opened.  A non-NULL result is used
+in place of opening file_name from the file system (e.g., to supply the
+contents of an unsaved editor buffer).
+*/
+typedef FILE *a_source_file_open_hook(a_const_char *file_name);
+extern EDG_THREAD a_source_file_open_hook *source_file_open_hook;
+
 /* Open a source file. */
 extern
 FILE *open_source_file(a_const_char          *file_name,
