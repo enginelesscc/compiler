@@ -19601,9 +19601,11 @@ template declaration and is NULL otherwise.
      standard alignment attribute, process it. */
   record_strongest_alignment_attr(decl_state, iek_variable,
                                   &var->source_corresp,
+                                  !(srk_flags & SRK_DEFINITION) &&
                                   !decl_state->is_definition &&
                                                       decl_state->sym->defined,
-                                  decl_state->is_definition);
+                                  decl_state->is_definition ||
+                                                (srk_flags & SRK_DEFINITION));
   if (!var->source_corresp.is_deprecated_or_unavailable) {
     /* Check if a deprecated type was involved in this declaration. */
     diagnose_use_of_deprecated_or_unavailable_type(member_type,
