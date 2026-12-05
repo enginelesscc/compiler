@@ -6391,6 +6391,21 @@ error.  *err_pos is used as the position for any diagnostics issued.
 #if C99_IL_EXTENSIONS_SUPPORTED
             case tk_imaginary:
 #endif /* C99_IL_EXTENSIONS_SUPPORTED */
+              if (clang_mode && !C_mode() &&
+                  operation_type_kind == (a_type_kind)tk_float &&
+                  fp_is_zero_constant(skip_typerefs(constant_2->type)->
+                                                 variant.float_kind,
+                                      &constant_2->variant.float_value)) {
+                /* Clang permits a run-time infinity, but not a zero divisor
+                   in a C++ constant expression. */
+                if (constant_context) {
+                  err_code = ec_divide_by_zero;
+                  err_severity = es_error;
+                } else {
+                  *did_not_fold = TRUE;
+                }  /* if */
+                break;
+              }  /* if */
               do_fdivide(constant_1, constant_2, result,
                          &err_code, &err_severity, &depends_on_fp_mode);
               break;

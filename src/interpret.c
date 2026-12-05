@@ -29398,6 +29398,28 @@ done:
   return result;
 }  /* do_constexpr_delete */
 
+
+static void constexpr_fp_divide(a_float_kind            kind,
+                                an_internal_float_value *lhs,
+                                an_internal_float_value *rhs,
+                                an_internal_float_value *value,
+                                a_boolean               *err,
+                                a_boolean               *depends_on_fp_mode)
+/*
+Divide two floating-point values during constant evaluation.  Clang rejects
+a zero divisor in a C++ constant expression, even on an IEEE target.  During
+trial evaluation, failure leaves the expression to be evaluated at run time.
+*/
+{
+  if (clang_mode && !C_mode() && fp_is_zero_constant(kind, rhs)) {
+    *err = TRUE;
+    *depends_on_fp_mode = FALSE;
+  } else {
+    fp_divide(kind, lhs, rhs, value, err, depends_on_fp_mode);
+  }  /* if */
+}  /* constexpr_fp_divide */
+
+
 #if GNU_VECTOR_TYPES_ALLOWED
 
 static a_boolean do_constexpr_vector_binary_op(
@@ -29603,9 +29625,9 @@ pointed to by complete_object).
           break;
         case eok_divide:
         case eok_divide_assign:
-          fp_divide(etp->variant.float_kind,
-                    fp_value(src1), fp_value(src2), fp_value(dst),
-                    &err, &depends_on_fp_mode);
+          constexpr_fp_divide(etp->variant.float_kind, fp_value(src1),
+                              fp_value(src2), fp_value(dst), &err,
+                              &depends_on_fp_mode);
           break;
         default:
           unexpected_condition();
@@ -31724,10 +31746,9 @@ the value representation of the integer value.
               }  /* if */
             } else if (type_kind_is_simple_float_like(
                                          expr->variant.operation.type_kind)) {
-              fp_divide(tp->variant.float_kind,
-                        fp_value(opnd1_value), fp_value(opnd2_value),
-                        fp_value(result_storage), &err,
-                        &depends_on_fp_mode);
+              constexpr_fp_divide(tp->variant.float_kind, fp_value(opnd1_value),
+                                  fp_value(opnd2_value), fp_value(result_storage),
+                                  &err, &depends_on_fp_mode);
               if (err) {
                 do_constexpr_fail(result);
                 info_with_pos(ec_constexpr_fp_error, &expr->position, ips);
@@ -31804,10 +31825,9 @@ the value representation of the integer value.
             }  /* if */
             break;
           case eok_jdivide:
-            fp_divide(tp->variant.float_kind,
-                      fp_value(opnd1_value), fp_value(opnd2_value),
-                      fp_value(result_storage), &err,
-                      &depends_on_fp_mode);
+            constexpr_fp_divide(tp->variant.float_kind, fp_value(opnd1_value),
+                                fp_value(opnd2_value), fp_value(result_storage),
+                                &err, &depends_on_fp_mode);
             if (err) {
               do_constexpr_fail(result);
               info_with_pos(ec_constexpr_fp_error, &expr->position, ips);
@@ -33642,9 +33662,9 @@ the value representation of the integer value.
                     dst_val = &tmp;
                   }  /* if */
                   if (!err) {
-                    fp_divide(opnd2_type->variant.float_kind, dst_val,
-                              fp_value(opnd2_value), dst_val, &err,
-                              &depends_on_fp_mode);
+                    constexpr_fp_divide(opnd2_type->variant.float_kind,
+                                        dst_val, fp_value(opnd2_value), dst_val,
+                                        &err, &depends_on_fp_mode);
                   }  /* if */
                   if (need_tmp && !err) {
                     dst_val = fp_value_at(dst);
@@ -33674,9 +33694,9 @@ the value representation of the integer value.
                                               &dst_val,
                                               opnd2_type->variant.float_kind,
                                               &err);
-                  fp_divide(opnd2_type->variant.float_kind, &dst_val,
-                            fp_value(opnd2_value), &dst_val, &err,
-                            &depends_on_fp_mode);
+                  constexpr_fp_divide(opnd2_type->variant.float_kind, &dst_val,
+                                      fp_value(opnd2_value), &dst_val, &err,
+                                      &depends_on_fp_mode);
                   if (err) {
                     do_constexpr_fail(result);
                     info_with_pos(ec_constexpr_fp_error, &expr->position, ips);
