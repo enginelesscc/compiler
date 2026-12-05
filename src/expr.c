@@ -43766,6 +43766,10 @@ and return a corresponding enk_compound_requirement node.
   push_expr_stack((an_expression_kind)ek_sizeof, &expr_stack_entry,
                   /*force_object_lifetime=*/FALSE,
                   /*suppress_object_lifetime=*/TRUE);
+  /* save_expr_stack disconnects this entry from the requires-expression's
+     enclosing stack.  Requirements can be substituted even when initially
+     scanned during a delayed instantiation, so retain their rescan info. */
+  expr_stack->possible_rescan_context = TRUE;
   scan_expr(&operand, PREC_LOWEST, EOPT_DISALLOW_COMMA_OPERATOR);
   eliminate_unusual_operand_kinds(&operand);
   expr = make_node_from_operand(&operand);
@@ -43858,6 +43862,9 @@ where <expr> is unevaluated, and return a pointer to the node representing
   push_expr_stack((an_expression_kind)ek_sizeof, &expr_stack_entry,
                   /*force_object_lifetime=*/FALSE,
                   /*suppress_object_lifetime=*/TRUE);
+  /* Like compound requirements, this expression uses a fresh stack and
+     must retain rescan information for substitution. */
+  expr_stack->possible_rescan_context = TRUE;
   /* Scan the expression. */
   scan_expr(&operand, PREC_LOWEST, EOPT_NO_OPTIONS);
   eliminate_unusual_operand_kinds(&operand);
