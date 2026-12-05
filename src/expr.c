@@ -30334,6 +30334,97 @@ indication in *rcblock).  rescan_icp is not freed.
 }  /* scan_compound_literal */
 
 
+static a_boolean is_valid_fold_operator(a_token_kind op_token);
+
+static void cache_token_and_advance(a_token_cache *cache)
+/* Save the current token and advance the lookahead. */
+{
+  cache_curr_token(cache);
+  (void)get_token();
+}  /* cache_token_and_advance */
+
+static a_boolean looks_like_qualified_template_expression(void)
+/*
+The current token is a left parenthesis.  Look for a parenthesized qualified
+template-id or a fold whose first operand is such an id.  In the former case,
+the following token must not start an expression, so it cannot be a cast.
+Leave the input tokens untouched.
+*/
+{
+  a_scanning_token_cache  cache;
+  a_boolean               result = FALSE;
+  a_boolean               current_template_keyword = FALSE;
+  a_boolean               current_template_id = FALSE;
+
+  cache_token_and_advance(cache.ptr());  /* opening parenthesis */
+  if (curr_token == tok_identifier) {
+    cache_token_and_advance(cache.ptr());
+    for (;;) {
+      if (cache->length() > 4096) break;
+      if (curr_token == tok_lt) {
+        int  depth = 0, parens = 0, brackets = 0, braces = 0;
+        current_template_id = TRUE;
+        do {
+          a_token_kind  tk = curr_token;
+          if (tk == tok_end_of_source ||
+              (tk == tok_semicolon && !braces) ||
+              (tk == tok_rparen && !parens) ||
+              (tk == tok_rbracket && !brackets) ||
+              (tk == tok_rbrace && !braces)) {
+            goto done;
+          }  /* if */
+          if (tk == tok_lparen) {
+            ++parens;
+          } else if (tk == tok_rparen) {
+            --parens;
+          } else if (tk == tok_lbracket) {
+            ++brackets;
+          } else if (tk == tok_rbracket) {
+            --brackets;
+          } else if (tk == tok_lbrace) {
+            ++braces;
+          } else if (tk == tok_rbrace) {
+            --braces;
+          } else if (!parens && !brackets && !braces) {
+            if (tk == tok_lt) {
+              ++depth;
+            } else if (tk == tok_gt) {
+              --depth;
+            } else if (tk == tok_shift_right) {
+              depth -= 2;
+            }  /* if */
+          }  /* if */
+          if (depth < 0 || parens < 0 || brackets < 0 || braces < 0) break;
+          cache_token_and_advance(cache.ptr());
+          if (cache->length() > 4096) goto done;
+        } while (depth > 0);
+        if (depth != 0 || parens || brackets || braces) break;
+      }  /* if */
+      if (fold_expressions_enabled && is_valid_fold_operator(curr_token) &&
+          next_token() == tok_ellipsis) {
+        result = current_template_keyword && current_template_id;
+        break;
+      }  /* if */
+      if (curr_token == tok_rparen && !is_expr_start_token(next_token())) {
+        result = current_template_keyword && current_template_id;
+        break;
+      }  /* if */
+      if (curr_token != tok_colon_colon) break;
+      cache_token_and_advance(cache.ptr());
+      current_template_keyword = current_template_id = FALSE;
+      if (curr_token == tok_template) {
+        current_template_keyword = TRUE;
+        cache_token_and_advance(cache.ptr());
+      }  /* if */
+      if (curr_token != tok_identifier) break;
+      cache_token_and_advance(cache.ptr());
+    }  /* for */
+  }  /* if */
+done:
+  rescan_cached_tokens(cache.ptr());
+  return result;
+}  /* looks_like_qualified_template_expression */
+
 static void scan_fold_expression(
                     an_operand                       *result,
                     an_operand                       *bound_function_selector,
@@ -30359,6 +30450,7 @@ just an expression in parentheses.  Return the scanned expression in
 #endif /* EXTRA_SOURCE_POSITIONS_IN_IL */
   a_type_ptr        type_cast_to;
   a_boolean         err = FALSE;
+  a_boolean         disable_implicit_typename = FALSE;
   an_operand        local_bound_function_selector;
 
   db_enter(4, "scan_cast_or_expr");
@@ -30367,6 +30459,20 @@ just an expression in parentheses.  Return the scanned expression in
      case we are saving the position of the token after the left parenthesis,
      but that's okay; the caller straightens it out. */
   start_position = pos_curr_token;
+
+  if (!(local_options & EOPT_TRAPPED_LEFT_PAREN) &&
+      use_implicit_typename() && is_template_context() &&
+      curr_token == tok_lparen) {
+    a_token_kind  next_tok;
+    if (next_two_tokens(tok_identifier, &next_tok) == tok_identifier &&
+        (next_tok == tok_colon_colon || next_tok == tok_lt) &&
+        looks_like_qualified_template_expression()) {
+      /* The first operand is an expression.  Implicit-typename lookup can
+         otherwise turn the dependent template-id into a nonreal class type. */
+      disable_implicit_typename = TRUE;
+      scope_stack_top().implicit_typename = FALSE;
+    }  /* if */
+  }  /* if */
 
   /* Get past the opening lparen.  If a left parenthesis was trapped,
      we're already past it, so do not advance. */
@@ -30557,6 +30663,11 @@ just an expression in parentheses.  Return the scanned expression in
         }  /* if */
         scan_expr_full(result, bound_function_selector, PREC_LOWEST, options);
       }  /* if */
+      if (disable_implicit_typename) {
+        /* Restore Microsoft lookup before scanning the other fold operand. */
+        scope_stack_top().implicit_typename = TRUE;
+        disable_implicit_typename = FALSE;
+      }  /* if */
       if (fold_expressions_enabled) {
         if (curr_token != tok_rparen &&
             (left_unary_fold_expr || next_token() == tok_ellipsis)) {
@@ -30666,6 +30777,9 @@ just an expression in parentheses.  Return the scanned expression in
     }  /* if */
   }  /* if */
 
+  if (disable_implicit_typename) {
+    scope_stack_top().implicit_typename = TRUE;
+  }  /* if */
   db_exit();
 }  /* scan_cast_or_expr */
 
