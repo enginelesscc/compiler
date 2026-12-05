@@ -783,6 +783,17 @@ only).
     field_alignment = field_alignment_for(field->type);
   }  /* if */
   class_type = skip_typerefs(class_type);
+#if defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED
+  if (microsoft_mode && targ_microsoft_ptr_to_member_sizing &&
+      targ_sizeof_pointer == 4 && field_alignment > 8 &&
+      class_type->variant.class_struct_union.max_member_alignment == 0 &&
+      !type_contains_explicit_alignment(field->type) &&
+      is_ptr_to_member_type(field->type)) {
+    /* With no explicit pack, MSVC caps direct member pointers at 8 bytes;
+       pack(16) allows their full representation-size alignment instead. */
+    field_alignment = 8;
+  }  /* if */
+#endif /* defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED */
 #if GNU_EXTENSIONS_ALLOWED
   if ((gpp_version_is(>= 30400) || clangcpp_version_is(any_version)) && 
       !field->is_packed &&
@@ -857,6 +868,15 @@ only).
     /* Microsoft does not apply packing/alignment directives to fields of
        types with explicit alignment requirements. */
     class_type_supp(class_type)->has_explicitly_aligned_subobject = TRUE;
+#if defined(_WIN32)
+  } else if (microsoft_mode && targ_microsoft_ptr_to_member_sizing &&
+             targ_sizeof_pointer == 4 && field_alignment > 8 &&
+             class_type->variant.class_struct_union.max_member_alignment >= 8 &&
+             is_array_type(field->type) &&
+             is_ptr_to_member_type(underlying_array_element_type(field->type))) {
+    /* MSVC x86 retains the element-size alignment of pointer-to-member
+       arrays under pack(8) and larger; smaller packing still applies. */
+#endif /* defined(_WIN32) */
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
 #if GNU_EXTENSIONS_ALLOWED
   } else if (ignore_packing) {

@@ -872,6 +872,31 @@ Return the field alignment for the given type.
 {
   a_targ_alignment  result;
 
+#if defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED
+  if (targ_microsoft_ptr_to_member_sizing &&
+      (microsoft_mode || (clang_mode && ms_compat))) {
+    a_type_ptr  element = type;
+    a_boolean   explicitly_aligned = FALSE;
+    while (element->kind == tk_typeref || element->kind == tk_array) {
+      if (element->alignment_set_explicitly) explicitly_aligned = TRUE;
+      if (element->kind == tk_typeref) {
+        element = element->variant.typeref.type;
+      } else {
+        element = underlying_array_element_type(element);
+      }  /* if */
+    }  /* while */
+    if (!explicitly_aligned && is_ptr_to_member_type(element)) {
+      a_targ_size_t size = size_of_type(element);
+      if (targ_sizeof_pointer == 4) {
+        result = (a_targ_alignment)(microsoft_mode ? size : size > 4 ? 8 : 4);
+      } else {
+        result = is_function_type(pm_member_type(element)) ?
+                                      targ_alignof_pointer : targ_alignof_int;
+      }  /* if */
+      return result;
+    }  /* if */
+  }  /* if */
+#endif /* defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED */
   if (targ_dual_alignments_for_builtin_types) {
     switch (type->kind) {
       case tk_integer:

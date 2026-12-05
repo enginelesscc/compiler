@@ -5947,6 +5947,18 @@ of the front end's target settings).
           static_assert(sizeof(int (S::*[7])) == 21*sizeof(int), "");
     */
   }  /* if */
+#if defined(_WIN32)
+  /* clang-cl reports a different intrinsic alignment from MSVC, even
+     though the representation and field layout use the Microsoft ABI. */
+  if (clang_mode && ms_compat) {
+    if (targ_sizeof_pointer == 4 && size > 4) {
+      alignment = 8;
+    } else if (targ_sizeof_pointer == 8 &&
+               !is_function_type(pm_member_type(pm_type))) {
+      alignment = targ_alignof_int;
+    }  /* if */
+  }  /* if */
+#endif /* defined(_WIN32) */
   *p_size = size;
   *p_alignment = alignment;
 }  /* compute_microsoft_ptr_to_member_layout */
