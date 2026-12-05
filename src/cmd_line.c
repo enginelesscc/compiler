@@ -12611,7 +12611,9 @@ enable_microsoft_mode:
     if (!C_mode()) {
       /* Reset flags that were set in check_and_set_default_cpp11_extensions
          as appropriate. */
-      pragma_operator_allowed = FALSE;
+      if (!cpp11_mode) {
+        pragma_operator_allowed = FALSE;
+      }  /* if */
     }  /* if */
   }  /* if */
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
