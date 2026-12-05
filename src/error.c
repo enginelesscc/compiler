@@ -36,6 +36,11 @@ error.c -- Error reporting routines.
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
 
+#if !STANDALONE_UTILITY_PROGRAM
+/* Tracks emitted SARIF results, including warnings and remarks. */
+STATIC_THREAD a_boolean sarif_result_emitted;
+#endif /* !STANDALONE_UTILITY_PROGRAM */
+
 /*
 Static variable set when a catastrophe occurs, to catch catastrophe loops.
 */
@@ -4733,24 +4738,36 @@ to the write_diagnositic_buffer.
 
 static void add_json_escaped_string_to_text_buffer(a_const_char *str)
 /*
-Add the given null-terminated string to the write_diagnostic_buffer with
-escaping on characters that would cause the string to terminate prematurely.
+Add the given null-terminated string to the write_diagnostic_buffer using
+JSON string escaping, including control characters.
 Note this function does not add the surrounding double quotes for the string,
 this is the caller's responsibility.
 */
 {
+  static const char hex[] = "0123456789abcdef";
   for (a_const_char *a_char = str; *a_char != '\0'; ++a_char) {
-    /* Add an escape \ if necessary. */
-    switch (*a_char) {
+    unsigned char ch = (unsigned char)*a_char;
+    switch (ch) {
       case '"':
       case '\\':
         add_char_to_text_buffer(write_diagnostic_buffer, '\\');
+        add_char_to_text_buffer(write_diagnostic_buffer, (char)ch);
         break;
+      case '\b': add_string_to_text_buffer(write_diagnostic_buffer, "\\b"); break;
+      case '\f': add_string_to_text_buffer(write_diagnostic_buffer, "\\f"); break;
+      case '\n': add_string_to_text_buffer(write_diagnostic_buffer, "\\n"); break;
+      case '\r': add_string_to_text_buffer(write_diagnostic_buffer, "\\r"); break;
+      case '\t': add_string_to_text_buffer(write_diagnostic_buffer, "\\t"); break;
       default:
+        if (ch < 0x20) {
+          add_string_to_text_buffer(write_diagnostic_buffer, "\\u00");
+          add_char_to_text_buffer(write_diagnostic_buffer, hex[ch >> 4]);
+          add_char_to_text_buffer(write_diagnostic_buffer, hex[ch & 15]);
+        } else {
+          add_char_to_text_buffer(write_diagnostic_buffer, (char)ch);
+        }
         break;
     }  /* switch */
-    /* Copy the character the to write_diagnostic_buffer. */
-    add_char_to_text_buffer(write_diagnostic_buffer, *a_char);
   }  /* for */
 }  /* add_json_escaped_string_to_text_buffer */
 
@@ -4785,7 +4802,21 @@ write_diagnositic_buffer.
   /* SARIF file names should always be resolved paths (i.e., should not contain
      relative path markers like ".."). */
   file_name = normalize_file_name(file_name);
-  add_string_to_text_buffer(write_diagnostic_buffer, file_name);
+  /* A filesystem path is not already a URI.  In particular, a literal
+     percent sign must not be mistaken for an existing escape by consumers. */
+  static const char hex[] = "0123456789ABCDEF";
+  for (const unsigned char *p = (const unsigned char *)file_name; *p; ++p) {
+    unsigned char c = *p;
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+        (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' ||
+        c == '~' || c == '/' || c == ':') {
+      add_char_to_text_buffer(write_diagnostic_buffer, (char)c);
+    } else {
+      add_char_to_text_buffer(write_diagnostic_buffer, '%');
+      add_char_to_text_buffer(write_diagnostic_buffer, hex[c >> 4]);
+      add_char_to_text_buffer(write_diagnostic_buffer, hex[c & 15]);
+    }
+  }
   add_string_to_text_buffer(write_diagnostic_buffer, "\"}");
 }  /* write_sarif_artifact_location */
 
@@ -4879,7 +4910,7 @@ important that the msg_buffer is not already in use.
 {
   /* If this isn't the first SARIF "result object" that's been emitted, add a
      comma to start the new result. */
-  if (diagnostic_counters.total.all_error_types() > 1) {
+  if (sarif_result_emitted) {
     add_char_to_text_buffer(write_diagnostic_buffer, ',');
   }  /* if */
   add_char_to_text_buffer(write_diagnostic_buffer, '{');
@@ -4923,6 +4954,7 @@ important that the msg_buffer is not already in use.
   add_char_to_text_buffer(write_diagnostic_buffer, '\0');
   fputs(write_diagnostic_buffer->buffer, f_error);
   (void)fflush(f_error);
+  sarif_result_emitted = TRUE;
 }  /* construct_sarif_result */
 
 #endif /* !STANDALONE_UTILITY_PROGRAM */
@@ -8455,6 +8487,9 @@ Do initialization that needs to be done very early, specifically before command
 line processing is done.
 */
 {
+#if !STANDALONE_UTILITY_PROGRAM
+  sarif_result_emitted = FALSE;
+#endif /* !STANDALONE_UTILITY_PROGRAM */
 #if CHECKING
   internal_error_loop = FALSE;
 #endif /* CHECKING */
@@ -8562,6 +8597,9 @@ Perform any initializations necessary for error.c functions at the beginning
 of each compilation.
 */
 {
+#if !STANDALONE_UTILITY_PROGRAM
+  sarif_result_emitted = FALSE;
+#endif /* !STANDALONE_UTILITY_PROGRAM */
   diagnostic_counters = {};
   globally_suppress_diagnostics = FALSE;
   avail_diagnostics = NULL;
