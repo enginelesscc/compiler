@@ -45,7 +45,11 @@ templates.c -- Support for C++ templates.
 #include "exprutil.h"
 #endif /* ifdef lint */
 
+#if defined(EDGLS_FRONT_END)
 extern "C" int edgls_clang_delayed_templates(void);
+#else /* standalone front end */
+#define edgls_clang_delayed_templates() 0
+#endif /* defined(EDGLS_FRONT_END) */
 
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE

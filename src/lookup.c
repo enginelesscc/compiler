@@ -23,7 +23,11 @@ lookup.c - Name lookup routines.
 #pragma hdrstop
 #endif /* ifdef PCH_PRAGMA_GUARD */
 
+#if defined(EDGLS_FRONT_END)
 extern "C" int edgls_clang_delayed_templates(void);
+#else /* standalone front end */
+#define edgls_clang_delayed_templates() 0
+#endif /* defined(EDGLS_FRONT_END) */
 
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
