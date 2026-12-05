@@ -30,6 +30,8 @@ symbol_ref.c - Routines to manage references to symbols.
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
 
+EDG_THREAD a_symbol_reference_callback_ptr symbol_reference_callback = NULL;
+
 #if DEBUG
 
 void db_symbol_ref_kind(a_symbol_reference_kind  kind)
@@ -147,6 +149,10 @@ should only be called if cross-reference information is being generated
     /* Ignore symbols for unnamed classes and enums. */
   } else if (source_position->seq == 0) {
     /* This symbol is not associated with any particular source position. */
+  } else if (symbol_reference_callback != NULL &&
+             (symbol_reference_callback(srk_flags, sym_ptr, source_position),
+              f_xref_info == NULL)) {
+    /* The callback has observed the entry and no file is being written. */
   } else {
     /* The record written to the file is a text line that looks like
 
@@ -2068,7 +2074,7 @@ created for this entity; otherwise, it is NULL.
      name, regardless of whether it is the primary declaration or not. */
   if (sym_ptr->decl_seq == 0) set_decl_sequence_number(sym_ptr);
   /* Update the cross reference file if it exists. */
-  if (f_xref_info != NULL) {
+  if (xref_info_needed()) {
     /* If writing cross-reference information, write an entry for this
        declaration. */
     write_xref_entry(srk_flags, sym_ptr, source_position);
@@ -2425,7 +2431,7 @@ IL entry in place of whatever is pointed to by the symbol.
   if (scope_stack_top().in_disambiguation) goto done;
   /* If writing cross-reference information, write an entry for this
      declaration. */
-  if (f_xref_info != NULL) {
+  if (xref_info_needed()) {
     a_symbol_ptr             sym_for_xref = sym_ptr;
     a_symbol_reference_kind  kind_for_xref = kind;
     a_type_ptr               tp;
@@ -2805,7 +2811,7 @@ information on the reference, if required.
 {
   a_symbol_locator  loc;
 
-  if (f_xref_info != NULL) {
+  if (xref_info_needed()) {
     loc = *locator;
     if (loc.specific_symbol == NULL && !is_error_locator(loc)) {
       make_specific_symbol_error_locator(&loc);
@@ -2881,7 +2887,7 @@ set.  *pos is the source position of the identifier in the using-declaration.
 */
 {
   /* Update the cross reference file if it exists. */
-  if (f_xref_info != NULL) {
+  if (xref_info_needed()) {
     /* If writing cross-reference information, write an entry for this
        declaration. */
     write_xref_entry(SRK_DECLARATION, sym, pos);

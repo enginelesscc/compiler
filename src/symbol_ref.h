@@ -132,6 +132,22 @@ address of a const and taking the address of a nonconst object).
 
 extern void db_symbol_ref_kind(a_symbol_reference_kind  kind);
 
+/*
+If non-NULL, called for every declaration and reference that would be written
+to the cross-reference file, whether or not one is being generated.  This
+allows a program using the front end as a library (e.g., an indexer) to observe
+symbol references as they are recorded.
+*/
+typedef void a_symbol_reference_callback(a_symbol_reference_kind srk_flags,
+                                         a_symbol_ptr            sym_ptr,
+                                         a_source_position       *source_position);
+typedef a_symbol_reference_callback *a_symbol_reference_callback_ptr;
+extern EDG_THREAD a_symbol_reference_callback_ptr symbol_reference_callback;
+
+/* TRUE if cross-reference entries are being written or observed. */
+#define xref_info_needed() \
+  (f_xref_info != NULL || symbol_reference_callback != NULL)
+
 /* Record use information (for cross-reference, etc.). */
 extern void record_symbol_declaration(
                             a_symbol_reference_kind      srk_flags,
