@@ -5149,10 +5149,49 @@ for handling virtual bases and functions.
   set_offsets_for_fields(&lob);
   if (C_dialect == C_dialect_cplusplus) {
 #if !IA64_ABI
-    /* After the nonstatic data members allocate space for the virtual
-       function info block (typically a pointer to the virtual function
-       table. */
-    set_offset_for_virtual_function_info(&lob);
+    /* A Windows root class with virtual functions places its vfptr first.
+       Its data-member portion starts at the alignment computed for those
+       members, which may be stricter than the pointer's alignment.  At this
+       point class-level explicit alignment has not yet been applied. */
+#if defined(_WIN32)
+    if ((microsoft_mode || (clang_mode && ms_compat)) &&
+        base_classes_of(class_type) == NULL &&
+        needs_virtual_function_table(class_type)) {
+      a_targ_size_t field_bytes = lob.byte_offset;
+      an_unnormalized_bit_offset field_bits = lob.bit_offset;
+      a_field_ptr fp;
+      lob.byte_offset = 0;
+      lob.bit_offset = 0;
+      set_offset_for_virtual_function_info(&lob);
+      if (!do_alignment(&lob.byte_offset, &lob.bit_offset, lob.alignment)) {
+        if (!lob.any_overflow) {
+          pos_error(struct_too_large_error(), &error_position);
+          lob.any_overflow = TRUE;
+        }
+      }
+      for (fp = class_type->variant.class_struct_union.field_list;
+           fp != NULL; fp = fp->next) {
+        an_unnormalized_bit_offset bit = 0;
+        if (microsoft_mode && field_is_nontrivial_property_or_event(fp)) {
+          continue;
+        }
+        if (!increment_field_offsets(&fp->offset, &bit, lob.byte_offset, 0) &&
+            !lob.any_overflow) {
+          pos_error(struct_too_large_error(), &error_position);
+          lob.any_overflow = TRUE;
+        }
+      }
+      if (!increment_field_offsets(&lob.byte_offset, &lob.bit_offset,
+                                   field_bytes, field_bits) && !lob.any_overflow) {
+        pos_error(struct_too_large_error(), &error_position);
+        lob.any_overflow = TRUE;
+      }
+    } else
+#endif /* _WIN32 */
+    {
+      /* Default EDG layout puts the virtual-function block after fields. */
+      set_offset_for_virtual_function_info(&lob);
+    }
     /* Next allocate space for pointers to the virtual base class data
        sections. */
     set_virtual_base_class_pointer_offsets(&lob);
