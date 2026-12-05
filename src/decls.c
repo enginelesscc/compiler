@@ -18994,7 +18994,9 @@ The value of that expression is the number of elements in the tuple.
      size value. */
   value_sym = look_up_name_string_in_class("value", ts_inst, IDL_NO_OPTIONS);
   if (value_sym == NULL) {
-    cp = NULL;
+    /* Without a member named value, structured bindings use the data-member
+       protocol, even if tuple_size<T> is complete (CWG 2386). */
+    goto done;
   } else if (symbol_is(value_sym, sk_constant)) {
     cp = value_sym->variant.constant;
   } else if (symbol_is(value_sym, sk_variable)) {
