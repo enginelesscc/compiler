@@ -2473,6 +2473,15 @@ be used as the implicit attribute namespace name for this attribute.
         /* An unrecognized attribute.  Use "?(*)" as its signature, indicating
            that an argument list is optional, and if it is present, it will
            just be recorded as a sequence of tokens. */
+#if defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED
+        if (ap->family == af_ms_declspec &&
+            (microsoft_mode || (clang_mode && ms_compat)) &&
+            strcmp(ap->name, "code_seg") == 0) {
+          /* Code section placement does not affect source analysis, but
+             validate the required string argument before ignoring it. */
+          sig = "(sn)";
+        } else
+#endif /* defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED */
         sig = "?(*)";
       } else {
         /* The attribute was recognized: Retrieve its signature from its
@@ -2494,6 +2503,13 @@ be used as the implicit attribute namespace name for this attribute.
           pos_diagnostic(err ? es_error : es_remark, ec_attr_twice_in_group,
                          &ap->position);
         }  /* if */
+#if defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED
+      } else if (ap->family == af_ms_declspec &&
+                 (microsoft_mode || (clang_mode && ms_compat)) &&
+                 strcmp(ap->name, "code_seg") == 0) {
+        /* This language-server build does not generate object code. */
+        ap = NULL;
+#endif /* defined(_WIN32) && MICROSOFT_EXTENSIONS_ALLOWED */
       } else if (!record_unrecognized_attributes ||
                  ap->family == af_ms_declspec) {
         /* If we are not recording unrecognized attributes, drop unrecognized
